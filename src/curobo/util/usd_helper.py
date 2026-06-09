@@ -611,6 +611,8 @@ class UsdHelper:
             if ignore_substring is not None:
                 if any([k in str(x.GetPath()) for k in ignore_substring]):
                     continue
+            if not x.HasAPI(UsdPhysics.Tokens.PhysicsCollisionAPI):
+                continue
             if x.IsA(UsdGeom.Cube):
                 if obstacles["cuboid"] is None:
                     obstacles["cuboid"] = []
