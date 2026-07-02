@@ -309,6 +309,11 @@ def get_cylinder_attrs(prim, cache=None, transform=None) -> Cylinder:
     radius = prim.GetAttribute("radius").Get() * size
 
     mat, t_scale = get_prim_world_pose(cache, prim)
+    # Apply world-accumulated scale (includes parent transforms).
+    # For cylinders: height scales along the up axis (Z by USD convention),
+    # radius scales by the max of the lateral axes.
+    height = height * t_scale[2]
+    radius = radius * max(t_scale[0], t_scale[1])
 
     if transform is not None:
         mat = transform @ mat
@@ -326,6 +331,9 @@ def get_capsule_attrs(prim, cache=None, transform=None) -> Cylinder:
     radius = prim.GetAttribute("radius").Get() * size
 
     mat, t_scale = get_prim_world_pose(cache, prim)
+    # Apply world-accumulated scale (includes parent transforms).
+    height = height * t_scale[2]
+    radius = radius * max(t_scale[0], t_scale[1])
     base = [0, 0, -height / 2]
     tip = [0, 0, height / 2]
 
@@ -342,13 +350,12 @@ def get_cube_attrs(prim, cache=None, transform=None) -> Cuboid:
     size = prim.GetAttribute("size").Get()
     if size is None:
         size = 1.0
-    dims = list(prim.GetAttribute("xformOp:scale").Get())
-    # scale is 0.5 -> length of 1 will become 0.5,
-    dims = [d * size for d in dims]
+    mat, t_scale = get_prim_world_pose(cache, prim)
+    # Use t_scale (world-accumulated scale) which includes parent transforms,
+    # not just the prim's local xformOp:scale.
+    dims = [d * size for d in t_scale]
     if any([x <= 0 for x in dims]):
         raise ValueError("Negative or zero dimension")
-    # dims = [x*2 for x in dims]
-    mat, t_scale = get_prim_world_pose(cache, prim)
 
     if transform is not None:
         mat = transform @ mat
@@ -359,23 +366,18 @@ def get_cube_attrs(prim, cache=None, transform=None) -> Cuboid:
 
 
 def get_sphere_attrs(prim, cache=None, transform=None) -> Sphere:
-    # read cube information
-    # scale = prim.GetAttribute("size").Get()
     size = prim.GetAttribute("size").Get()
     if size is None:
         size = 1.0
     radius = prim.GetAttribute("radius").Get()
-    scale = prim.GetAttribute("xformOp:scale").Get()
-    if scale is not None:
-        radius = radius * max(list(scale)) * size
+
+    mat, t_scale = get_prim_world_pose(cache, prim)
+    # Apply world-accumulated scale (includes parent transforms).
+    # Sphere radius scales by the max axis of the world scale.
+    radius = radius * max(t_scale) * size
 
     if radius <= 0:
         raise ValueError("Negative or zero radius")
-    # dims = [x*2 for x in dims]
-    mat, t_scale = get_prim_world_pose(cache, prim)
-    # position = list(prim.GetAttribute("xformOp:translate").Get())
-    # q = prim.GetAttribute("xformOp:orient").Get()
-    # orientation = [q.GetReal()] + list(q.GetImaginary())
 
     if transform is not None:
         mat = transform @ mat
